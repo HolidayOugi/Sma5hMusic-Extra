@@ -18,7 +18,7 @@ namespace Sma5h.Mods.Music.MusicMods
         protected readonly IMapper _mapper;
         protected readonly ILogger _logger;
 
-        protected readonly MusicModConfig _musicModConfig;
+        protected MusicModConfig _musicModConfig;
 
         public string Id { get { return Mod.Id; } }
         public string Name { get { return Mod.Name; } }
@@ -518,7 +518,7 @@ namespace Sma5h.Mods.Music.MusicMods
             return Path.Combine(ModPath, bgmFilename);
         }
 
-        private static bool PathsEqual(string firstPath, string secondPath)
+        internal static bool PathsEqual(string firstPath, string secondPath, StringComparison comparison = StringComparison.OrdinalIgnoreCase)
         {
             if (string.IsNullOrWhiteSpace(firstPath) || string.IsNullOrWhiteSpace(secondPath))
                 return false;
@@ -528,7 +528,12 @@ namespace Sma5h.Mods.Music.MusicMods
             var secondFullPath = Path.GetFullPath(secondPath)
                 .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
-            return string.Equals(firstFullPath, secondFullPath, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(firstFullPath, secondFullPath, comparison);
+        }
+
+        internal void ReloadFrom(MusicMod source)
+        {
+            _musicModConfig = source._musicModConfig;
         }
 
         protected virtual MusicModConfig LoadMusicModConfig()
