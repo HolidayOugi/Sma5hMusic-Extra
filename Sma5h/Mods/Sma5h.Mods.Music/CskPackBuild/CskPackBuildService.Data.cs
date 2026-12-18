@@ -420,10 +420,14 @@ namespace Sma5h.Mods.Music.CskPackBuild
                     ["menu_change_fadeout_frame"] = 60
                 };
             }
+            //compatibility for old packs that lacked the new paramlabels when they were made
+            var conditionProcess = string.Equals(entry.ConditionProcess, "0x1b9fe75d3f", StringComparison.OrdinalIgnoreCase)
+                ? "sound_condition_process_add"
+                : entry.ConditionProcess;
             return new JObject
             {
                 ["info_id"] = entry.InfoId, ["stream_id"] = entry.StreamId, ["condition"] = entry.Condition,
-                ["condition_process"] = entry.ConditionProcess, ["start_frame"] = entry.StartFrame,
+                ["condition_process"] = conditionProcess, ["start_frame"] = entry.StartFrame,
                 ["change_fadein_frame"] = entry.ChangeFadeInFrame, ["change_start_delay_frame"] = entry.ChangeStartDelayFrame,
                 ["change_fadeout_frame"] = entry.ChangeFadoutFrame, ["change_stop_delay_frame"] = entry.ChangeStopDelayFrame,
                 ["menu_change_fadein_frame"] = entry.MenuChangeFadeInFrame,
@@ -524,8 +528,8 @@ namespace Sma5h.Mods.Music.CskPackBuild
                     if (assigned != null && streamProperty != null)
                     {
                         var streamName = string.IsNullOrEmpty(streamProperty.DataName0) ? modBgm.Property.NameId : streamProperty.DataName0;
-                        AddOrReplaceByKey(songData, "assigned_info_entries", "info_id", assigned.InfoId, CreateAssignedInfoEntry(assigned, false));
-                        AddOrReplaceByKey(songData, "stream_property_entries", "stream_id", streamProperty.StreamId, CreateStreamPropertyEntry(streamProperty, false));
+                        AddOrReplaceByKey(songData, "assigned_info_entries", "info_id", assigned.InfoId, CreateAssignedInfoEntry(assigned, true));
+                        AddOrReplaceByKey(songData, "stream_property_entries", "stream_id", streamProperty.StreamId, CreateStreamPropertyEntry(streamProperty, true));
                         AddOrReplaceByKey(songData, "bgm_property_entries", "stream_name", streamName, CreateBgmPropertyEntry(modBgm.Property, streamName));
                     }
                 }

@@ -247,7 +247,8 @@ namespace Sma5hMusic.GUI.ViewModels
             return new[]
             {
                 MusicConstants.MusicModFiles.MUSIC_OVERRIDE_CORE_BGM_JSON_FILE,
-                MusicConstants.MusicModFiles.MUSIC_OVERRIDE_PLAYLIST_JSON_FILE
+                MusicConstants.MusicModFiles.MUSIC_OVERRIDE_PLAYLIST_JSON_FILE,
+                MusicConstants.MusicModFiles.MUSIC_OVERRIDE_STAGE_JSON_FILE
             }.Any(file =>
             {
                 var path = Path.Combine(_appSettings.CurrentValue.Sma5hMusicOverride.ModPath, file);
