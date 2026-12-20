@@ -18,7 +18,7 @@ namespace Sma5h.Mods.Music.MusicMods
         protected readonly IMapper _mapper;
         protected readonly ILogger _logger;
 
-        protected readonly MusicModConfig _musicModConfig;
+        protected MusicModConfig _musicModConfig;
 
         public string Id { get { return Mod.Id; } }
         public string Name { get { return Mod.Name; } }
@@ -305,16 +305,24 @@ namespace Sma5h.Mods.Music.MusicMods
 
         public bool ReorderSongs(List<string> orderedList)
         {
+            if (orderedList.Count == 0)
+                return true;
+
             //Sanity check
-            var allModSongsDict = _musicModConfig.Series.SelectMany(s => s.Games.SelectMany(p => p.Bgms)).OrderBy(p => p.DbRoot.UiBgmId);
-            var dictAllModSongsDict = allModSongsDict.ToDictionary(p => p.DbRoot.UiBgmId, p => p);
-            if (!orderedList.OrderBy(p => p).SequenceEqual(allModSongsDict.Select(p => p.DbRoot.UiBgmId)))
+            var modSongs = _musicModConfig.Series.SelectMany(s => s.Games.SelectMany(p => p.Bgms));
+            var dictAllModSongsDict = modSongs.ToDictionary(p => p.DbRoot.UiBgmId, p => p);
+            var requestedIds = orderedList.ToHashSet();
+            if (requestedIds.Count != orderedList.Count || !requestedIds.IsSubsetOf(dictAllModSongsDict.Keys))
             {
                 _logger.LogError("The provider list of songs to reorder did not match the list of songs found in the mod. Aborting reorder...");
                 return false;
             }
 
-            //Wipe all games & series
+            // Keep songs absent from the GUI in their original slots. Avoid error with duplicate packs
+            var remainingIds = new Queue<string>(orderedList);
+            var completeOrder = modSongs.Select(p => p.DbRoot.UiBgmId)
+                .Select(id => requestedIds.Contains(id) ? remainingIds.Dequeue() : id).ToList();
+
             var seriesCache = _musicModConfig.Series.ToList();
             var gamesCache = _musicModConfig.Series.SelectMany(s => s.Games).ToList();
             gamesCache.ForEach(p => p.Bgms.Clear());
@@ -322,7 +330,7 @@ namespace Sma5h.Mods.Music.MusicMods
             _musicModConfig.Series.Clear();
 
             //Reorder
-            foreach (var orderedSongId in orderedList)
+            foreach (var orderedSongId in completeOrder)
             {
                 var orderedSong = dictAllModSongsDict[orderedSongId];
                 var game = gamesCache.FirstOrDefault(p => p.UiGameTitleId == orderedSong.DbRoot.UiGameTitleId);
@@ -510,7 +518,7 @@ namespace Sma5h.Mods.Music.MusicMods
             return Path.Combine(ModPath, bgmFilename);
         }
 
-        private static bool PathsEqual(string firstPath, string secondPath)
+        internal static bool PathsEqual(string firstPath, string secondPath, StringComparison comparison = StringComparison.OrdinalIgnoreCase)
         {
             if (string.IsNullOrWhiteSpace(firstPath) || string.IsNullOrWhiteSpace(secondPath))
                 return false;
@@ -520,7 +528,12 @@ namespace Sma5h.Mods.Music.MusicMods
             var secondFullPath = Path.GetFullPath(secondPath)
                 .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
-            return string.Equals(firstFullPath, secondFullPath, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(firstFullPath, secondFullPath, comparison);
+        }
+
+        internal void ReloadFrom(MusicMod source)
+        {
+            _musicModConfig = source._musicModConfig;
         }
 
         protected virtual MusicModConfig LoadMusicModConfig()

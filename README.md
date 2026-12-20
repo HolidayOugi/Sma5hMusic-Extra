@@ -199,7 +199,7 @@ Victory themes can be generated for both base-game and custom characters. When g
 * A button has been added to the BGM Properties Window to automatically add the gametitle to the song name.
 * New Special Categories have been added in the BGM Properties Window.
 
-### Bug Fixes
+### Bug Fixes over the original Sma5hMusic
 
 * Fixed bug where songs would stop playing in-game due to their order in the global song list.
 * Fixed importing of files with Japanese characters not working.
@@ -212,6 +212,7 @@ Victory themes can be generated for both base-game and custom characters. When g
 * Fixed Playlist and Sound Test views not updating if a song was hidden.
 * Fixed Change File sometimes causing the song not to play.
 * Fixed Playlist Incidences not being correct for some stages using the standard Build.
+* Fixed old metadata stauts being kept after performing a standard Build.
 
 ## FAQ
 

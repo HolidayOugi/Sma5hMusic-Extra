@@ -9,6 +9,7 @@ using Sma5h.Mods.Music.MusicMods;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Sma5h.Mods.Music.Services
@@ -32,6 +33,8 @@ namespace Sma5h.Mods.Music.Services
 
         public IEnumerable<IMusicMod> RefreshMusicMods()
         {
+            var previousMods = _musicMods.OfType<MusicMod>().ToArray();
+            var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             _musicMods.Clear();
 
             Directory.CreateDirectory(_config.CurrentValue.Sma5hMusic.ModPath);
@@ -44,7 +47,7 @@ namespace Sma5h.Mods.Music.Services
                     continue;
                 }
 
-                //Load Music Mod Manager
+                 //Load Music Mod Manager
                 var newMusicMod = GetMusicModManager(musicModPath);
                 if (newMusicMod == null)
                 {
@@ -52,7 +55,13 @@ namespace Sma5h.Mods.Music.Services
                     continue;
                 }
 
-                _musicMods.Add(newMusicMod);
+                //make sure that the current status of the loaded mods is actually saved
+                //to the internal status
+
+                var previousMod = previousMods.FirstOrDefault(mod =>
+                    mod.Id == newMusicMod.Id && MusicMod.PathsEqual(mod.ModPath, musicModPath, pathComparison));
+                previousMod?.ReloadFrom(newMusicMod);
+                _musicMods.Add(previousMod ?? newMusicMod);
             }
 
             return MusicMods;
@@ -70,9 +79,9 @@ namespace Sma5h.Mods.Music.Services
         }
 
 
-        private IMusicMod GetMusicModManager(string musicModFolder)
+        private MusicMod GetMusicModManager(string musicModFolder)
         {
-            IMusicMod musicMod = null;
+            MusicMod musicMod = null;
             var jsonBaseFilename = Path.Combine(musicModFolder, MusicConstants.MusicModFiles.MUSIC_MOD_METADATA_JSON_FILE);
             if (File.Exists(jsonBaseFilename))
             {
