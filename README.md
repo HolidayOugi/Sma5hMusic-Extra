@@ -212,7 +212,7 @@ Victory themes can be generated for both base-game and custom characters. When g
 * Fixed Playlist and Sound Test views not updating if a song was hidden.
 * Fixed Change File sometimes causing the song not to play.
 * Fixed Playlist Incidences not being correct for some stages using the standard Build.
-* Fixed old metadata stauts being kept after performing a standard Build.
+* Fixed old metadata status being kept after performing a standard Build.
 
 ## FAQ
 
