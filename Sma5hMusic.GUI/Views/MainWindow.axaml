@@ -54,7 +54,7 @@
           </MenuItem>
         </MenuItem>
         <Separator></Separator>
-        <MenuItem Header="Scripts">
+        <MenuItem Header="Legacy Scripts">
         <MenuItem Header="Export Song Entries to CSV" Command="{Binding ActionExportSongsCSV}"></MenuItem>
         <Separator></Separator>
           <MenuItem Header="Enable Song Selector in all Stages" Command="{Binding ActionUpdateBgmSelector}">
