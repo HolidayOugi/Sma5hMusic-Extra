@@ -44,6 +44,9 @@ namespace Sma5h.Mods.Music.CskPackBuild
             ["yoshi"] = new() { "bgmyoshi" }, ["zelda"] = new() { "bgmzelda" }
         };
 
+        private static readonly HashSet<string> VanillaPlaylistIds = SeriesToPlaylist.Values.SelectMany(ids => ids)
+            .Concat(VanillaNonSeriesPlaylists).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         private int DefaultPlaylistIncidence => _config.CurrentValue.Sma5hMusicGUI?.PlaylistIncidenceDefault ?? 0;
 
         #endregion
@@ -80,9 +83,8 @@ namespace Sma5h.Mods.Music.CskPackBuild
                              string.Equals(bgmSeries, seriesName, StringComparison.OrdinalIgnoreCase))
                 .Select(db => db.UiBgmId)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var vanillaIds = SeriesToPlaylist.Values.SelectMany(ids => ids).Concat(VanillaNonSeriesPlaylists).ToHashSet(StringComparer.OrdinalIgnoreCase);
             //for every custom playlist, check if any of the tracks are part of the series and add them to the song data if they are
-            foreach (var playlist in state.Playlists.Values.Where(playlist => !vanillaIds.Contains(playlist.Id)))
+            foreach (var playlist in state.Playlists.Values.Where(playlist => !VanillaPlaylistIds.Contains(playlist.Id)))
             {
                 foreach (var track in playlist.Tracks.Where(track => seriesCoreBgmIds.Contains(track.UiBgmId)))
                 {
@@ -142,9 +144,16 @@ namespace Sma5h.Mods.Music.CskPackBuild
 
         private IEnumerable<int> GetPlaylistSettingIndices(string playlistId)
         {
-            return _playlistSettingIndices.Value != null && _playlistSettingIndices.Value.TryGetValue(playlistId, out var settings)
-                ? settings.OrderBy(value => value)
-                : Enumerable.Empty<int>();
+            var stageSlotsByPlaylist = _playlistSettingIndices.Value;
+            //return incidences/order values actually used by stages
+            if (stageSlotsByPlaylist != null && stageSlotsByPlaylist.TryGetValue(playlistId, out var stageSlots))
+                return stageSlots.OrderBy(slot => slot);
+
+            //if there's no stage attached to the playlist, return empty for vanilla playlists, all for custom
+            if (VanillaPlaylistIds.Contains(playlistId))
+                return Enumerable.Empty<int>();
+
+            return Enumerable.Range(0, 16);
         }
 
         private int GetNextPlaylistOrder(string seriesName, CskBuildState state)
