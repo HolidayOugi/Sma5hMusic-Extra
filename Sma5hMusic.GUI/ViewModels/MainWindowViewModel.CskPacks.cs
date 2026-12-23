@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 using ReactiveUI;
@@ -48,6 +49,7 @@ namespace Sma5hMusic.GUI.ViewModels
                     IsShowingDebug = true;
                     buildStarted = true;
                     await _musicPlayer.Stop();
+                    SynchronizePlaylists();
                     _logger.LogInformation("Building CSK vanilla song changes pack.");
 
                     await _cskPackBuildService.BuildByMod(Enumerable.Empty<string>(), currentLocale);
@@ -72,6 +74,7 @@ namespace Sma5hMusic.GUI.ViewModels
                 IsShowingDebug = true;
                 buildStarted = true;
                 await _musicPlayer.Stop();
+                SynchronizePlaylists();
                 _logger.LogInformation("Building modular CSK packs for {SelectedModCount} selected mods.", selectedModKeys.Count);
 
                 await _cskPackBuildService.BuildByMod(selectedModKeys, currentLocale);
@@ -111,6 +114,7 @@ namespace Sma5hMusic.GUI.ViewModels
                 IsShowingDebug = true;
                 buildStarted = true;
                 await _musicPlayer.Stop();
+                SynchronizePlaylists();
                 _logger.LogInformation("Building single CSK pack for all {SeriesCount} available series.", availableSeries.Count);
 
                 await _cskPackBuildService.BuildSingle(availableSeries.Select(p => p.Key), currentLocale);
@@ -150,6 +154,7 @@ namespace Sma5hMusic.GUI.ViewModels
                 IsShowingDebug = true;
                 buildStarted = true;
                 await _musicPlayer.Stop();
+                SynchronizePlaylists();
                 _logger.LogInformation("Building CSK metadata-only packs for all {SeriesCount} available series.", availableSeries.Count);
 
                 await _cskPackBuildService.BuildMetadataOnly(currentLocale);
@@ -191,6 +196,7 @@ namespace Sma5hMusic.GUI.ViewModels
                     IsShowingDebug = true;
                     buildStarted = true;
                     await _musicPlayer.Stop();
+                    SynchronizePlaylists();
                     _logger.LogInformation("Building CSK vanilla song changes pack.");
 
                     if (singlePack)
@@ -219,6 +225,7 @@ namespace Sma5hMusic.GUI.ViewModels
                 IsShowingDebug = true;
                 buildStarted = true;
                 await _musicPlayer.Stop();
+                SynchronizePlaylists();
                 _logger.LogInformation("Building {CskBuildMode} CSK pack(s) for {SelectedSeriesCount} selected series.", singlePack ? "single" : "modular", selectedSeriesKeys.Count);
 
                 if (singlePack)
@@ -239,6 +246,21 @@ namespace Sma5hMusic.GUI.ViewModels
                     IsLoading = false;
                     IsShowingDebug = false;
                 }
+            }
+        }
+
+        //update all playlists to current status
+        private void SynchronizePlaylists()
+        {
+            var audioState = _serviceProvider.GetRequiredService<IAudioStateService>();
+            var playlists = audioState.GetPlaylists().ToDictionary(playlist => playlist.Id);
+            foreach (var viewModel in _viewModelManager.GetPlaylistsEntriesViewModels())
+            {
+                var edited = viewModel.ToPlaylistEntry();
+                if (playlists.TryGetValue(edited.Id, out var current))
+                    current.Tracks = edited.Tracks;
+                else
+                    audioState.AddPlaylistEntry(edited);
             }
         }
 
