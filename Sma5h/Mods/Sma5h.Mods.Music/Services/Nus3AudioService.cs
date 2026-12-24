@@ -18,21 +18,31 @@ namespace Sma5h.Mods.Music.Services
 {
     public class Nus3AudioService : INus3AudioService
     {
+        private const int PinchBankOffset = 21;
+        private const int MainMenuBankOffset = 31;
+        private const int GeneratedBankIdCount = 41;
+
         private readonly ILogger _logger;
         private readonly IProcessService _processService;
         private readonly IAudioMetadataService _audioMetadataService;
+        private readonly IAudioStateService _audioStateService;
         private readonly IOptionsMonitor<Sma5hMusicOptions> _config;
         private readonly string _nus3AudioExeFile;
         private readonly string _nus3BankTemplateFile;
-        private ushort _lastBankId;
-        private ushort _firstGeneratedBankId;
-        private ushort _generatedBankCount;
+        private readonly ushort _firstGeneratedBankId;
+        private readonly HashSet<string> _pinchTones = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _mainMenuTones = new(StringComparer.OrdinalIgnoreCase);
+        private int _nextRegularBank;
+        private int _nextPinchBank;
+        private int _nextMainMenuBank;
 
-        public Nus3AudioService(IOptionsMonitor<Sma5hMusicOptions> config, IAudioMetadataService audioMetadataService, IProcessService processService, ILogger<INus3AudioService> logger)
+        public Nus3AudioService(IOptionsMonitor<Sma5hMusicOptions> config, IAudioMetadataService audioMetadataService,
+            IAudioStateService audioStateService, IProcessService processService, ILogger<INus3AudioService> logger)
         {
             _logger = logger;
             _processService = processService;
             _audioMetadataService = audioMetadataService;
+            _audioStateService = audioStateService;
             _config = config;
             _nus3AudioExeFile = ToolPathResolver.Resolve(
                 config.CurrentValue.ToolsPath,
@@ -41,8 +51,7 @@ namespace Sma5h.Mods.Music.Services
             _nus3BankTemplateFile = Path.Combine(config.CurrentValue.ResourcesPath, MusicConstants.Resources.NUS3BANK_TEMPLATE_FILE);
 
             var nus3BankIds = GetCoreNus3BankIds();
-            _lastBankId = (ushort)(nus3BankIds.Count > 0 ? nus3BankIds.Values.OrderByDescending(p => p).First() : 0);
-            _firstGeneratedBankId = (ushort)(_lastBankId + 1);
+            _firstGeneratedBankId = (ushort)(nus3BankIds.Count > 0 ? nus3BankIds.Values.Max() + 1 : 1);
         }
 
         public bool GenerateNus3Audio(string toneId, string inputMediaFile, string outputMediaFile)
@@ -159,7 +168,7 @@ namespace Sma5h.Mods.Music.Services
                 using (var w = new BinaryWriter(memoryStreamWrite))
                 {
                     w.BaseStream.Position = nameIdPosition; //NameId
-                    w.Write(GetNewNus3BankId());
+                    w.Write(GetNewNus3BankId(toneId));
                     if (found.Length != 3)
                     {
                         _logger.LogError("Error while locating the volume offset in the nus3bank");
@@ -183,14 +192,70 @@ namespace Sma5h.Mods.Music.Services
 
         public void ResetGeneratedNus3BankIds()
         {
-            _generatedBankCount = 0;
+            _nextRegularBank = 0;
+            _nextPinchBank = 0;
+            _nextMainMenuBank = 0;
+            _pinchTones.Clear();
+            _mainMenuTones.Clear();
+
+            //map streamids and infoids to the toneid s
+            var tonesByStreamId = _audioStateService.GetBgmStreamPropertyEntries()
+                .ToDictionary(stream => stream.StreamId, stream => stream.DataName0);
+            var tonesByInfoId = _audioStateService.GetBgmAssignedInfoEntries()
+                .ToDictionary(info => info.InfoId, info => tonesByStreamId.GetValueOrDefault(info.StreamId ?? string.Empty));
+
+            var streamSets = _audioStateService.GetBgmStreamSetEntries().ToDictionary(set => set.StreamSetId);
+
+            //create set of pinch tones
+            foreach (var streamSet in streamSets.Values)
+            {
+                if (!string.Equals(streamSet.SpecialCategory, "sf_situationlink", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var pinchTone = tonesByInfoId.GetValueOrDefault(streamSet.Info1 ?? string.Empty);
+                if (!string.IsNullOrEmpty(pinchTone))
+                    _pinchTones.Add(pinchTone);
+            }
+
+            //create set of main menu songs
+            var mainMenu = _audioStateService.GetPlaylists()
+                .FirstOrDefault(playlist => string.Equals(playlist.Id, "bgmsmashmenu", StringComparison.OrdinalIgnoreCase));
+            if (mainMenu == null)
+                return;
+
+            var bgmById = _audioStateService.GetBgmDbRootEntries().ToDictionary(bgm => bgm.UiBgmId);
+            foreach (var track in mainMenu.Tracks)
+            {
+                var bgm = bgmById.GetValueOrDefault(track.UiBgmId ?? string.Empty);
+                var streamSet = streamSets.GetValueOrDefault(bgm?.StreamSetId ?? string.Empty);
+                var tone = tonesByInfoId.GetValueOrDefault(streamSet?.Info0 ?? string.Empty);
+                if (!string.IsNullOrEmpty(tone))
+                    _mainMenuTones.Add(tone);
+            }
         }
 
-        private ushort GetNewNus3BankId()
-        {
-            var bankId = (ushort)(_firstGeneratedBankId + (_generatedBankCount % 20));
-            _generatedBankCount++;
-            return bankId;
+        private ushort GetNewNus3BankId(string toneId)
+        {  
+            //main menu range 31-40
+            if (_mainMenuTones.Contains(toneId))
+            {
+                var bankId = (ushort)(_firstGeneratedBankId + MainMenuBankOffset + _nextMainMenuBank);
+                _nextMainMenuBank = (_nextMainMenuBank + 1) % (GeneratedBankIdCount - MainMenuBankOffset);
+                return bankId;
+            }
+
+            //pinch main range 21-30
+            if (_pinchTones.Contains(toneId))
+            {
+                var bankId = (ushort)(_firstGeneratedBankId + PinchBankOffset + _nextPinchBank);
+                _nextPinchBank = (_nextPinchBank + 1) % (MainMenuBankOffset - PinchBankOffset);
+                return bankId;
+            }
+            
+            //regular main range 0-20
+            var regularBankId = (ushort)(_firstGeneratedBankId + _nextRegularBank);
+            _nextRegularBank = (_nextRegularBank + 1) % PinchBankOffset;
+            return regularBankId;
         }
 
         private void EnsureRequiredFilesAreFound()
